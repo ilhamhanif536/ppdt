@@ -115,3 +115,45 @@ if (prestasiFilterWrap) {
     });
   });
 }
+
+// ---------- Filter & pencarian pada halaman Berita ----------
+const beritaRoot = document.querySelector("[data-berita-root]");
+if (beritaRoot) {
+  const pills = beritaRoot.querySelectorAll("[data-berita-cat]");
+  const search = beritaRoot.querySelector("[data-berita-search]");
+  const cards = beritaRoot.querySelectorAll("[data-berita-card]");
+  const emptyEl = beritaRoot.querySelector("[data-berita-empty]");
+  let activeCat = "all";
+  let query = "";
+
+  const applyBeritaFilter = () => {
+    let visible = 0;
+    cards.forEach((card) => {
+      const cat = card.getAttribute("data-cat") || "";
+      const hay = (card.getAttribute("data-search") || "").toLowerCase();
+      const show = (activeCat === "all" || cat === activeCat) && (!query || hay.includes(query));
+      card.classList.toggle("is-hidden", !show);
+      if (show) visible++;
+    });
+    if (emptyEl) emptyEl.classList.toggle("is-visible", visible === 0);
+  };
+
+  pills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      activeCat = pill.getAttribute("data-berita-cat") || "all";
+      pills.forEach((b) => {
+        const active = b === pill;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      applyBeritaFilter();
+    });
+  });
+
+  if (search) {
+    search.addEventListener("input", () => {
+      query = search.value.trim().toLowerCase();
+      applyBeritaFilter();
+    });
+  }
+}

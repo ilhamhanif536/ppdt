@@ -68,7 +68,7 @@ const siteData = {
     { label: "Kegiatan", path: "/kegiatan/" },
     // matchPrefix: menu tetap menyala saat pengunjung berada di halaman turunan (/majmu/baca/...)
     { label: "Majmu'", path: "/majmu/", matchPrefix: true },
-    { label: "Berita", path: "/berita/" },
+    { label: "Berita", path: "/berita/", matchPrefix: true },
     { label: "Kontak", path: "/kontak/" },
   ],
 

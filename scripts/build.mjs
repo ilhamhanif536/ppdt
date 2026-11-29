@@ -13,11 +13,52 @@ const root = process.cwd();
 const src = path.join(root, "src");
 const out = path.join(root, "dist");
 
-// Data prestasi santri dipisah ke JSON tersendiri agar mudah diedit & disinkronkan otomatis
+// Data prestasi & berita dipisah ke JSON tersendiri agar mudah diedit & disinkronkan
 const prestasiFile = path.join(src, "_data", "prestasi.json");
 const prestasiData = existsSync(prestasiFile)
   ? JSON.parse(await readFile(prestasiFile, "utf8"))
   : [];
+
+const beritaFile = path.join(src, "_data", "berita.json");
+const beritaData = existsSync(beritaFile)
+  ? JSON.parse(await readFile(beritaFile, "utf8"))
+  : [];
+
+const BULAN_ID = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+const formatTanggalId = (iso = "") => {
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso || "");
+  const bulan = BULAN_ID[Number(m[2]) - 1] || m[2];
+  return `${Number(m[3])} ${bulan} ${m[1]}`;
+};
+
+const beritaSorted = () =>
+  (beritaData || []).slice().sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || "")));
+
+const beritaBadgeClass = (kategori = "") => {
+  if (/pengumuman/i.test(kategori)) return "berita-badge berita-badge--gold";
+  if (/artikel|kajian/i.test(kategori)) return "berita-badge berita-badge--deep";
+  return "berita-badge";
+};
+
+const beritaVisualClass = (kategori = "") => {
+  if (/pengumuman/i.test(kategori)) return "news-visual gold";
+  if (/artikel|kajian/i.test(kategori)) return "news-visual deep";
+  return "news-visual";
+};
+
+const beritaIconSvg = (kategori = "") => {
+  if (/pengumuman/i.test(kategori)) {
+    return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.3 21a2 2 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  }
+  if (/artikel|kajian/i.test(kategori)) {
+    return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 5.5C6.5 4.4 9.4 5.1 12 7v14c-2.6-1.9-5.5-2.6-9-1.5v-14ZM21 5.5C17.5 4.4 14.6 5.1 12 7v14c2.6-1.9 5.5-2.6 9-1.5v-14Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M16 3v4M8 3v4M3 10h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+};
 
 
 /* ---------------------------------- utils --------------------------------- */
@@ -338,8 +379,184 @@ function renderPrestasi() {
   return `${statsHtml}${filterBar}<div class="prestasi-groups">${groupsHtml}</div>`;
 }
 
+function renderBeritaList() {
+  const list = beritaSorted();
+  if (!list.length) {
+    return `<div class="empty-state"><strong>Arsip berita sedang dalam penyiapan.</strong><br>Artikel pertama akan diterbitkan melalui halaman ini.</div>`;
+  }
+
+  const featured = list.find((b) => b.unggulan) || list[0];
+  const featuredContacts = Array.isArray(featured.kontakPendaftaran) && featured.kontakPendaftaran.length
+    ? `<div class="berita-featured-contacts">${featured.kontakPendaftaran
+        .map((c) => `<a href="https://wa.me/${esc(c.wa)}" target="_blank" rel="noopener">${esc(c.label.replace(/^Informasi Pendaftaran\s*/i, ""))}: ${esc(c.nilai)} ↗</a>`)
+        .join("")}</div>`
+    : "";
+
+  const featuredHtml = `<article class="berita-featured">
+    <div>
+      <div class="berita-featured-meta">
+        <span class="berita-pin">★ ${esc(featured.kategori || "Pengumuman")} Utama</span>
+        <span class="berita-featured-date">${esc(formatTanggalId(featured.tanggal))}</span>
+      </div>
+      <h2><a href="/berita/${esc(featured.slug)}/" style="color:inherit">${esc(featured.judul)}</a></h2>
+      <p>${esc(featured.ringkasan)}</p>
+    </div>
+    <div class="berita-featured-actions">
+      <a class="button on-dark" href="/berita/${esc(featured.slug)}/">Baca Selengkapnya <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      ${featuredContacts}
+    </div>
+  </article>`;
+
+  const orderedCats = ["Pengumuman", "Berita Kegiatan", "Artikel & Kajian"];
+  const presentCats = [
+    ...orderedCats.filter((c) => list.some((b) => b.kategori === c)),
+    ...[...new Set(list.map((b) => b.kategori).filter((c) => c && !orderedCats.includes(c)))],
+  ];
+
+  const pillsHtml = [
+    `<button type="button" class="berita-pill is-active" data-berita-cat="all" aria-pressed="true">Semua (${list.length})</button>`,
+    ...presentCats.map((cat) => {
+      const count = list.filter((b) => b.kategori === cat).length;
+      return `<button type="button" class="berita-pill" data-berita-cat="${esc(cat)}" aria-pressed="false">${esc(cat)} (${count})</button>`;
+    }),
+  ].join("");
+
+  const toolbarHtml = `<div class="berita-toolbar">
+    <div class="berita-pills" role="group" aria-label="Filter kategori berita">${pillsHtml}</div>
+    <div class="berita-search">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input type="search" placeholder="Cari berita atau pengumuman..." aria-label="Cari berita atau pengumuman" data-berita-search>
+    </div>
+  </div>`;
+
+  const cardsHtml = list
+    .map((b) => {
+      const searchText = `${b.judul} ${b.kategori} ${b.ringkasan} ${b.penulis || ""} ${b.narasumber || ""} ${(b.isi || []).join(" ")}`;
+      const igBadge = b.sumberIg
+        ? `<a class="prestasi-link" href="${esc(b.sumberIg)}" target="_blank" rel="noopener" aria-label="Dokumentasi Instagram ${esc(b.judul)}">Instagram ↗</a>`
+        : "";
+      return `<article class="berita-card" data-berita-card data-cat="${esc(b.kategori)}" data-search="${esc(searchText)}">
+        <div class="berita-meta">
+          <span class="${beritaBadgeClass(b.kategori)}">${esc(b.kategori)}</span>
+          <span class="berita-date">${esc(formatTanggalId(b.tanggal))}</span>
+        </div>
+        <h3><a href="/berita/${esc(b.slug)}/">${esc(b.judul)}</a></h3>
+        <p>${esc(b.ringkasan)}</p>
+        <div class="berita-card-foot">
+          <a class="text-link" href="/berita/${esc(b.slug)}/">Baca artikel <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          ${igBadge}
+        </div>
+      </article>`;
+    })
+    .join("");
+
+  return `<div data-berita-root>
+    ${featuredHtml}
+    ${toolbarHtml}
+    <div class="berita-grid">${cardsHtml}</div>
+    <div class="empty-state berita-empty" data-berita-empty><strong>Publikasi tidak ditemukan.</strong><br>Coba kata kunci lain atau pilih kategori "Semua".</div>
+  </div>`;
+}
+
+function renderBeritaTerbaru() {
+  const list = beritaSorted();
+  if (!list.length) return "";
+  const featured = list.find((b) => b.unggulan);
+  const picks = [];
+  if (featured) picks.push(featured);
+  for (const b of list) {
+    if (picks.length >= 3) break;
+    if (!picks.some((p) => p.slug === b.slug)) picks.push(b);
+  }
+  const delays = ["", " d1", " d2"];
+  const cards = picks
+    .map(
+      (b, idx) => `<a class="news-card reveal${delays[idx] || ""}" href="/berita/${esc(b.slug)}/">
+        <div class="${beritaVisualClass(b.kategori)}">${beritaIconSvg(b.kategori)}</div>
+        <div class="news-body">
+          <span class="news-meta">${esc(b.kategori)} · ${esc(formatTanggalId(b.tanggal))}</span>
+          <h3>${esc(b.judul)}</h3>
+          <p>${esc(b.ringkasan)}</p>
+          <span class="text-link">Baca selengkapnya <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </a>`
+    )
+    .join("");
+  return `<div class="news-grid">${cards}</div>`;
+}
+
+function renderBeritaArticleBody(item, allList) {
+  const paragraphs = (item.isi || []).map((p) => `<p>${esc(p)}</p>`).join("\n  ");
+  const quoteHtml = item.kutipan ? `<blockquote class="article-quote">“${esc(item.kutipan)}”</blockquote>` : "";
+  const poinHtml =
+    Array.isArray(item.poin) && item.poin.length
+      ? `${item.poinJudul ? `<h2>${esc(item.poinJudul)}</h2>` : ""}<ul>${item.poin.map((pt) => `<li>${esc(pt)}</li>`).join("")}</ul>`
+      : "";
+  const kontakHtml =
+    Array.isArray(item.kontakPendaftaran) && item.kontakPendaftaran.length
+      ? `<h2>Informasi &amp; Narahubung</h2><div class="article-contacts">${item.kontakPendaftaran
+          .map(
+            (c) => `<div class="article-contact-card">
+              <span>${esc(c.label)}</span>
+              <strong>${esc(c.nilai)}</strong>
+              <a href="https://wa.me/${esc(c.wa)}?text=${encodeURIComponent("Assalamu'alaikum, saya ingin menanyakan informasi pendaftaran santri baru Pondok Pesantren Darut Thalibin Telang.")}" target="_blank" rel="noopener">Hubungi via WhatsApp ↗</a>
+            </div>`
+          )
+          .join("")}</div>`
+      : "";
+
+  const extraLinks = [];
+  if (Array.isArray(item.tautanTerkait)) {
+    for (const l of item.tautanTerkait) {
+      const attrs = l.eksternal ? ' target="_blank" rel="noopener"' : "";
+      extraLinks.push(`<a class="button" href="${esc(l.url)}"${attrs}>${esc(l.label)}</a>`);
+    }
+  }
+  if (item.sumberIg) {
+    extraLinks.push(`<a class="button secondary" href="${esc(item.sumberIg)}" target="_blank" rel="noopener">Lihat Dokumentasi Instagram ↗</a>`);
+  }
+  extraLinks.push(`<a class="button secondary" href="/berita/">← Semua Berita</a>`);
+
+  const related = allList.filter((x) => x.slug !== item.slug).slice(0, 5);
+  const relatedHtml = related
+    .map(
+      (r) => `<li><a href="/berita/${esc(r.slug)}/">${esc(r.judul)}</a><span>${esc(r.kategori)} · ${esc(formatTanggalId(r.tanggal))}</span></li>`
+    )
+    .join("");
+
+  return `<section class="page-hero"><div class="container">
+  <div class="breadcrumb"><a href="/">Beranda</a> / <a href="/berita/">Berita &amp; Publikasi</a> / ${esc(item.kategori)}</div>
+  <span class="eyebrow">${esc(item.kategori)}</span>
+  <h1>${esc(item.judul)}</h1>
+  <div class="article-meta-bar">
+    <span>Dipublikasikan ${esc(formatTanggalId(item.tanggal))}</span>
+    ${item.penulis ? `<span>· ${esc(item.penulis)}</span>` : ""}
+    ${item.narasumber ? `<span>· Narasumber: ${esc(item.narasumber)}</span>` : ""}
+  </div>
+</div></section>
+<section class="section"><div class="container content-grid"><article class="prose">
+  ${quoteHtml}
+  ${paragraphs}
+  ${poinHtml}
+  ${kontakHtml}
+  <div class="article-actions">${extraLinks.join("")}</div>
+</article><aside>
+  <div class="side-card">
+    <h3>Publikasi Lainnya</h3>
+    <ul class="related-list">${relatedHtml}</ul>
+  </div>
+  <div class="side-card">
+    <h3>Kanal Resmi Pondok</h3>
+    <p>Untuk pertanyaan lebih lanjut seputar pengumuman atau kegiatan pondok, hubungi pengurus melalui halaman kontak.</p>
+    <p><a href="/kontak/">Kontak &amp; Lokasi →</a></p>
+  </div>
+</aside></div></section>`;
+}
+
 const RENDERERS = {
   PRESTASI: renderPrestasi,
+  BERITA: renderBeritaList,
+  BERITA_TERBARU: renderBeritaTerbaru,
   ORGANISASI: renderOrgSections,
   JADWAL: renderJadwal,
   KONTAK_ITEMS: renderKontakItems,
@@ -395,10 +612,23 @@ const pages = await collectPages(src);
 if (!pages.some((p) => p.route === "/")) throw new Error("Halaman beranda (src/index.html) tidak ditemukan.");
 if (!pages.some((p) => p.route === "/404")) console.warn("Peringatan: halaman 404 (src/404/index.html) tidak ditemukan.");
 
+// Tambahkan halaman detail statis untuk setiap artikel di src/_data/berita.json
+const allBerita = beritaSorted();
+for (const item of allBerita) {
+  pages.push({
+    route: `/berita/${item.slug}/`,
+    virtualMeta: {
+      title: `${item.judul} — ${siteData.namaPondok}`,
+      description: item.ringkasan || siteData.deskripsi,
+    },
+    virtualBody: renderBeritaArticleBody(item, allBerita),
+    articleItem: item,
+  });
+}
+
 for (const page of pages) {
-  const raw = await readFile(page.file, "utf8");
-  const meta = parseMeta(raw, path.relative(src, page.file));
-  const body = raw.replace(/^\s*<!--\s*\{[\s\S]*?\}\s*-->/, "").trim();
+  const meta = page.virtualMeta || parseMeta(await readFile(page.file, "utf8"), path.relative(src, page.file));
+  const body = page.virtualBody ?? (await readFile(page.file, "utf8")).replace(/^\s*<!--\s*\{[\s\S]*?\}\s*-->/, "").trim();
 
   let content = body;
   for (const [token, fn] of Object.entries(RENDERERS)) {
@@ -408,7 +638,21 @@ for (const page of pages) {
   const nav = renderNav(page.route);
   const waFloat = renderWaFloat();
   const ga4 = renderGa4();
-  const jsonld = renderJsonld();
+  let jsonld = renderJsonld();
+  if (page.articleItem) {
+    const baseLd = JSON.parse(jsonld);
+    baseLd.push({
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: page.articleItem.judul,
+      description: page.articleItem.ringkasan,
+      datePublished: page.articleItem.tanggal,
+      author: { "@type": "Organization", name: page.articleItem.penulis || siteData.namaPanjang },
+      publisher: { "@type": "Organization", name: siteData.namaPanjang, logo: { "@type": "ImageObject", url: `${SITE_URL}/images/logo-pondok.png` } },
+      mainEntityOfPage: `${SITE_URL}${page.route}`,
+    });
+    jsonld = JSON.stringify(baseLd).replace(/</g, "\\u003c");
+  }
 
   const socialLinks = renderSocialLinks();
   const alamatFooter = siteData.kontak?.alamat ? esc(siteData.kontak.alamat) : esc(siteData.lokasiSingkat);

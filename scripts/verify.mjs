@@ -38,8 +38,18 @@ async function baca(p) {
 
 console.log("\n=== 1. Struktur hasil build ===");
 cek("dist/ ada", await ada(dist));
-for (const hal of ["index.html", "pendidikan/index.html", "kegiatan/index.html", "majmu/index.html", "majmu/baca/index.html"]) {
+for (const hal of ["index.html", "pendidikan/index.html", "kegiatan/index.html", "berita/index.html", "majmu/index.html", "majmu/baca/index.html"]) {
   cek(`halaman ${hal}`, await ada(path.join(dist, hal)));
+}
+
+const beritaJsonPath = path.join(root, "src", "_data", "berita.json");
+if (await ada(beritaJsonPath)) {
+  const beritaList = JSON.parse(await baca(beritaJsonPath));
+  cek("berita.json valid & berisi publikasi", Array.isArray(beritaList) && beritaList.length >= 1, `${beritaList.length} artikel`);
+  const beritaIdxHtml = await baca(path.join(dist, "berita", "index.html"));
+  cek("halaman /berita/ tidak lagi kosong", !beritaIdxHtml.includes("Arsip berita sedang dalam penyiapan"));
+  const semuaDetailAda = (await Promise.all(beritaList.map((b) => ada(path.join(dist, "berita", b.slug, "index.html"))))).every(Boolean);
+  cek("semua halaman detail /berita/<slug>/ terbentuk", semuaDetailAda, `${beritaList.length} halaman`);
 }
 
 console.log("\n=== 2. Data Majmu' valid & lengkap ===");
