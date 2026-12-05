@@ -2421,13 +2421,34 @@ nav.bawah button{position:relative}
       }
       html += '</div>';
 
-      html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
-        ' dari ' + (pr.totalSesi || 0) + ' sesi</div>';
-      k.innerHTML = html;
+      // cek status absensi hari ini untuk diri sendiri (mirip izin)
+      panggil('PA_santriStatusHariIni', { sessionToken: AKTIF.token }).then(function (sts) {
+        var subuh = sts.sesi.Subuh;
+        var maghrib = sts.sesi['Maghrib-Isya'];
 
-      // wiring tombol absensi mandiri (elemen baru saja dirender)
-      try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
-      try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
+        var statusHtml = '<div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div>' +
+          '<div class="grid-2">' +
+          '<div class="stat ' + (subuh ? 'h' : 'a') + '"><div class="lbl">Subuh</div><div class="nil num">' + (subuh ? subuh.status : 'Belum absen') + '</div></div>' +
+          '<div class="stat ' + (maghrib ? 'h' : 'a') + '"><div class="lbl">Maghrib & Isya</div><div class="nil num">' + (maghrib ? maghrib.status : 'Belum absen') + '</div></div>' +
+          '</div></div>';
+
+        html = statusHtml + html;
+        html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
+          ' dari ' + (pr.totalSesi || 0) + ' sesi</div>';
+        k.innerHTML = html;
+
+        // wiring tombol absensi mandiri (elemen baru saja dirender)
+        try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
+        try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
+      }).catch(function (e) {
+        // jika gagal cek status, tetap tampilkan portal tanpa status absensi
+        html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
+          ' dari ' + (pr.totalSesi || 0) + ' sesi</div>';
+        k.innerHTML = html;
+
+        try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
+        try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
+      });
     }).catch(function (e) {
       k.innerHTML = '<div class="galat">' + esc(e.message) + '</div>';
     });
@@ -2514,5 +2535,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6542ad65897f8ee',t:'MTc5NjQ4NTQxNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6542ad65897f8ee',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65437d8fed0fce7',t:'MTc5NjQ4NTk0OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65437d8fed0fce7',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
