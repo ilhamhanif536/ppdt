@@ -508,8 +508,109 @@ nav.bawah button{position:relative}
 <div id="toast"><div class="toast-isi" id="toastIsi"></div></div>
 <div id="sheetWrap"><div class="sheet" id="sheetIsi"></div></div>
 
-<script src="gas-client.js"></script>
 <script>
+/**
+ * PPDT — pengganti google.script.run untuk situs di domain pondok.
+ *
+ * Aplikasi lama (index_real.html) memanggil server lewat
+ *   google.script.run.withSuccessHandler(f).namaFungsi(a, b)
+ *
+ * Berkas ini menyediakan bentuk yang sama persis, tapi isinya:
+ *   POST /api  {action:'namaFungsi', args:[a, b]}
+ * sehingga aplikasi lama tetap jalan tanpa diubah satu baris pun.
+ *
+ * Kalau dibuka dari Apps Script asli (google.script.run sudah ada),
+ * berkas ini tidak melakukan apa-apa.
+ */
+(function () {
+  'use strict';
+
+  if (window.google && window.google.script && window.google.script.run) return;
+
+  var API = '/api';
+  var BATAS_MS = 30000;
+
+  function panggil(nama, args, st) {
+    var kendali = new AbortController();
+    var batas = setTimeout(function () { kendali.abort(); }, BATAS_MS);
+
+    fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: nama,
+        args: Array.prototype.slice.call(args)
+      }),
+      signal: kendali.signal
+    })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var d;
+          try { d = JSON.parse(t); }
+          catch (e) {
+            throw new Error('Jawaban server bukan data (HTTP ' + r.status + ').');
+          }
+          return d;
+        });
+      })
+      .then(function (d) {
+        clearTimeout(batas);
+        if (d && d.ok) {
+          if (st.sukses) st.sukses(d.hasil);
+          return;
+        }
+        var e = new Error((d && (d.pesan || d.error)) || 'Gagal memanggil server');
+        e.detail = d;
+        if (st.gagal) st.gagal(e);
+        else if (window.console) console.error('[PPDT]', nama, e);
+      })
+      .catch(function (err) {
+        clearTimeout(batas);
+        var pesan = (err && err.name === 'AbortError')
+          ? new Error('Server tidak menjawab dalam 30 detik. Coba lagi.')
+          : err;
+        if (st.gagal) st.gagal(pesan);
+        else if (window.console) console.error('[PPDT]', nama, pesan);
+      });
+  }
+
+  function runner(st) {
+    // Proxy: setiap nama fungsi yang dipanggil otomatis jadi permintaan
+    return new Proxy({}, {
+      get: function (_, prop) {
+        if (prop === 'withSuccessHandler') {
+          return function (cb) { return runner(Object.assign({}, st, { sukses: cb })); };
+        }
+        if (prop === 'withFailureHandler') {
+          return function (cb) { return runner(Object.assign({}, st, { gagal: cb })); };
+        }
+        if (prop === 'withUserObject') {
+          return function (uo) { return runner(Object.assign({}, st, { userObject: uo })); };
+        }
+        if (prop === 'then') return undefined; // jangan dianggap Promise
+        return function () { panggil(String(prop), arguments, st); };
+      }
+    });
+  }
+
+  window.google = window.google || {};
+  window.google.script = {
+    run: runner({}),
+    host: {
+      close: function () { /* tidak dipakai di luar Apps Script */ }
+    },
+    url: {
+      getLocation: function (cb) {
+        var q = new URLSearchParams(location.search);
+        var o = { parameter: {} };
+        q.forEach(function (v, k) { o.parameter[k] = v; });
+        if (cb) cb(o);
+        return o;
+      }
+    }
+  };
+})();
+
 /* ============================================================
    PPDT — portal pengurus
    Bangun ulang dari nol di atas code.gs yang sudah ada.
@@ -521,6 +622,9 @@ nav.bawah button{position:relative}
   var VERSI = 'ppdt-2026.11-r1';
   var $ = function (id) { return document.getElementById(id); };
   var AKTIF = null;         // { token, nama, gender, role, tipe }
+
+  // state absensi mandiri santri
+  var ABSEN_MANDIRI = { sesi: null, lokasi: null };
   var TAB = 'Dasbor';
   var ABS = { sesi: 'Subuh', santri: [], izin: {}, nilai: {}, cari: '',
     dimuat: {}, terkunci: {}, sibuk: false, ubah: null };
@@ -1952,6 +2056,80 @@ nav.bawah button{position:relative}
   var IZ = { jenis: 'PULANG', bukti: null, baca: false,
     isian: { namaKegiatan: '', mulai: '', selesai: '', alasan: '', abah: '' } };
 
+  function pilihSesiAbsenMandiri(sesi) {
+    ABSEN_MANDIRI.sesi = sesi;
+    document.querySelectorAll('.absen-sesi').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.absenSesi === sesi);
+    });
+    toast('Sesi dipilih: ' + sesi, 'ok');
+  }
+
+  function ambilLokasiAbsen() {
+    if (!navigator.geolocation) {
+      toast('Browser tidak mendukung geolocation.', 'no');
+      return;
+    }
+    var el = $('btnAmbilLokasi');
+    var info = $('absenLokasiInfo');
+    el.disabled = true;
+    el.textContent = 'Mengambil…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var c = pos.coords;
+      ABSEN_MANDIRI.lokasi = {
+        lat: c.latitude,
+        lng: c.longitude,
+        akurasi: Math.round(c.accuracy || 0),
+        waktu: new Date(pos.timestamp || Date.now()).toISOString()
+      };
+      el.disabled = false;
+      el.textContent = 'Lokasi telah diambil';
+      info.textContent = 'Akurasi ±' + ABSEN_MANDIRI.lokasi.akurasi + ' m';
+      toast('Lokasi tersimpan sebagai penguat bukti.', 'ok');
+    }, function (err) {
+      el.disabled = false;
+      el.textContent = 'Ambil lokasi saat ini';
+      toast('Lokasi tidak diambil: ' + (err && err.message || err), 'no');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+
+  function kirimAbsenMandiri() {
+    if (!ABSEN_MANDIRI.sesi) {
+      return toast('Pilih dulu sesi (Subuh atau Maghrib &amp; Isya).', 'no');
+    }
+    var btn = $('btnKirimAbsenMandiri');
+    var hasil = $('absenHasil');
+    btn.disabled = true;
+    btn.textContent = 'Mengirim…';
+    hasil.textContent = '';
+
+    var st = String($('absenStatus').value || 'ALPHA').trim().toUpperCase();
+
+    panggil('PA_santriAbsensiMandiri', {
+      sessionToken: AKTIF.token,
+      tanggal: tglHariIni(),
+      sesi: ABSEN_MANDIRI.sesi,
+      status: st,
+      lokasi: ABSEN_MANDIRI.lokasi || null
+    }).then(function (r) {
+      btn.disabled = false;
+      btn.textContent = 'Kirim absensi';
+      if (r.success) {
+        hasil.innerHTML = '<span style="color:var(--hijau); font-weight:700">✔ ' + esc(r.message || 'Absensi tersimpan') + '</span>';
+        ABSEN_MANDIRI.lokasi = null;
+        $('absenLokasiInfo').textContent = '';
+        $('btnAmbilLokasi').disabled = false;
+        $('btnAmbilLokasi').textContent = 'Ambil lokasi saat ini';
+        muatPortalSantri();
+      } else {
+        hasil.innerHTML = '<span style="color:var(--merah); font-weight:700">✖ ' + esc(r.message || 'Gagal') + '</span>';
+      }
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.textContent = 'Kirim absensi';
+      hasil.innerHTML = '<span style="color:var(--merah); font-weight:700">✖ ' + esc(e.message || 'Gagal') + '</span>';
+    });
+  }
+
   function bukaIzinSantri(jenis) {
     IZ.jenis = jenis === 'KEGIATAN' ? 'KEGIATAN' : 'PULANG';
     IZ.bukti = null;
@@ -2170,6 +2348,31 @@ nav.bawah button{position:relative}
 
       html += kartuJadwal(jadwal, null);
 
+      // --- absensi mandiri ---
+      html += '<div class="kartu"><div class="kartu-judul"><h2>Absensi Saya</h2></div>' +
+        '<p class="catatan-kecil" style="margin:-4px 0 12px">Tandai kehadiran untuk sesi ini. Status awal Alpha, ubah ke Hadir kalau sudah hadir.</p>' +
+        '<div class="dua">' +
+        '<button class="tombol t-putih absen-sesi" data-absen-sesi="Subuh" style="flex:1">Subuh</button>' +
+        '<button class="tombol t-putih absen-sesi" data-absen-sesi="Maghrib-Isya" style="flex:1">Maghrib &amp; Isya</button>' +
+        '</div>' +
+        '<div class="medan" style="margin-top:10px">' +
+        '<label class="label">Status</label>' +
+        '<select id="absenStatus" class="kolom">' +
+        '<option value="ALPHA">Alpha</option>' +
+        '<option value="HADIR">Hadir</option>' +
+        '<option value="SAKIT">Sakit</option>' +
+        '<option value="IZIN_PULANG">Izin pulang</option>' +
+        '<option value="IZIN_KEGIATAN">Izin kegiatan</option>' +
+        '</select>' +
+        '</div>' +
+        '<div class="medan" style="margin-top:10px">' +
+        '<button class="tombol t-kecil" id="btnAmbilLokasi" type="button">Ambil lokasi saat ini</button>' +
+        '<span id="absenLokasiInfo" class="muted" style="margin-left:8px; font-size:12px"></span>' +
+        '</div>' +
+        '<button class="tombol t-utama" id="btnKirimAbsenMandiri" type="button" style="margin-top:12px">Kirim absensi</button>' +
+        '<div id="absenHasil" class="catatan-kecil tengah" style="margin-top:10px"></div>' +
+        '</div>';
+
       // --- ajukan izin ---
       html += '<div class="kartu"><div class="kartu-judul"><h2>Ajukan izin</h2></div>' +
         '<p class="catatan-kecil" style="margin:-4px 0 12px">Pulang ke rumah atau mengikuti kegiatan di luar pondok. ' +
@@ -2245,6 +2448,10 @@ nav.bawah button{position:relative}
   })();
 
   $('versi').textContent = VERSI + ' · ' + new Date().getFullYear();
+  // wiring absensi mandiri santri
+  try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
+  try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
+
   $('btnMasuk').addEventListener('click', masuk);
 
   /* Pintu masuk situs pondok mengirim ?masuk=Nama — isi kolomnya otomatis
@@ -2274,6 +2481,7 @@ nav.bawah button{position:relative}
     if (!t) return;
     if (t.classList.contains('sheet-tutup')) return tutupSheet();
     if (t.classList.contains('mot-ganti')) return gantiMotivasi();
+    if (t.dataset && t.dataset.absenSesi) return pilihSesiAbsenMandiri(t.dataset.absenSesi);
     if (t.dataset && t.dataset.izin) return bukaIzinSantri(t.dataset.izin);
     if (t.dataset && t.dataset.pilihSantri) return pilihSantri(t.dataset.pilihSantri);
     if (t.dataset && t.dataset.keTab) return bukaTab(t.dataset.keTab);
@@ -2302,5 +2510,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65394b13fbd5f87',t:'MTc5NjQ3OTI2NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65394b13fbd5f87',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
