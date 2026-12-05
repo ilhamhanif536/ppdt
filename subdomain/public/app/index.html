@@ -2426,11 +2426,18 @@ nav.bawah button{position:relative}
         var subuh = sts.sesi.Subuh;
         var maghrib = sts.sesi['Maghrib-Isya'];
 
+        var badgeSumber = function (s) {
+          if (!s) return '';
+          return s.sumber === 'santri'
+            ? '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#fef7e0;color:#8a5b00;font-weight:700;margin-left:6px">Belum diverifikasi</span>'
+            : '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#e6f4ea;color:#0b6b3d;font-weight:700;margin-left:6px">Diverifikasi</span>';
+        };
+
         var statusHtml = '<div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div>' +
           '<div class="grid-2">' +
-          '<div class="stat ' + (subuh ? 'h' : 'a') + '"><div class="lbl">Subuh</div><div class="nil num">' + (subuh ? subuh.status : 'Belum absen') + '</div></div>' +
-          '<div class="stat ' + (maghrib ? 'h' : 'a') + '"><div class="lbl">Maghrib & Isya</div><div class="nil num">' + (maghrib ? maghrib.status : 'Belum absen') + '</div></div>' +
-          '</div></div>';
+          '<div class="stat ' + (subuh ? 'h' : 'a') + '"><div class="lbl">Subuh</div><div class="nil num">' + (subuh ? subuh.status + badgeSumber(subuh) : 'Belum absen') + '</div></div>' +
+          '<div class="stat ' + (maghrib ? 'h' : 'a') + '"><div class="lbl">Maghrib & Isya</div><div class="nil num">' + (maghrib ? maghrib.status + badgeSumber(maghrib) : 'Belum absen') + '</div></div>' +
+          '</div><div class="catatan-kecil" style="font-size:12px;margin-top:6px">Status dengan badge "Diverifikasi" sudah ditetapkan pengurus. "Belum diverifikasi" adalah catatan Anda sendiri yang masih menunggu konfirmasi pengurus.</div></div>';
 
         html = statusHtml + html;
         html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
@@ -2535,5 +2542,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65437d8fed0fce7',t:'MTc5NjQ4NTk0OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65437d8fed0fce7',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65447be4f809d1e',t:'MTc5NjQ4NjU5OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65447be4f809d1e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
