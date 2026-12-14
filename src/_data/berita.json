@@ -1,5 +1,20 @@
 [
   {
+    "slug": "assalamualaikum-wr-wb",
+    "judul": ": 🕊️Assalamualaikum wr.wb🕊️",
+    "kategori": "Berita Kegiatan",
+    "tanggal": "2026-12-05",
+    "unggulan": false,
+    "penulis": "Kominfo PP. Darut Thalibin",
+    "ringkasan": "🕊️Assalamualaikum wr.wb🕊️ Segenap Keluarga Pondok Pesantren Darut Thalibin Mengucapkan Selamat Wisuda kepada seluruh santriwan & santriwati Pondok Pesantren Daruthalibin yang telah menyelesaikan…",
+    "kutipan": "Semoga ilmu yang telah diraih menjadi bekal berharga untuk menggapai-masa depan yang gemilang",
+    "isi": [
+      "🕊️Assalamualaikum wr.wb🕊️ Segenap Keluarga Pondok Pesantren Darut Thalibin Mengucapkan Selamat Wisuda kepada seluruh santriwan & santriwati Pondok Pesantren Daruthalibin yang telah menyelesaikan perjalanan akademiknya. Shilfi Rohmatika, S.Pd. Putri Fadilla Wulandari, S.P.",
+      "Aditya Prayoga, S.T. “Semoga ilmu yang telah diraih menjadi bekal berharga untuk menggapai-masa depan yang gemilang”. 🕊️Wassalamu’alaikum wr.wb🕊️"
+    ],
+    "sumberIg": "https://www.instagram.com/p/DgjMBlRvRGk/"
+  },
+  {
     "slug": "pendaftaran-santri-baru-2026",
     "judul": "Pendaftaran Santri Baru Tahun 2026 Pondok Pesantren Darut Thalibin Telang",
     "kategori": "Pengumuman",
@@ -21,8 +36,16 @@
       "Pembinaan Akhlak dan Karakter — pendampingan kemandirian dan jiwa kepemimpinan santri."
     ],
     "kontakPendaftaran": [
-      { "label": "Informasi Pendaftaran Putra", "nilai": "0857-1266-6283", "wa": "6285712666283" },
-      { "label": "Informasi Pendaftaran Putri", "nilai": "0877-5066-6512", "wa": "6287750666512" }
+      {
+        "label": "Informasi Pendaftaran Putra",
+        "nilai": "0857-1266-6283",
+        "wa": "6285712666283"
+      },
+      {
+        "label": "Informasi Pendaftaran Putri",
+        "nilai": "0877-5066-6512",
+        "wa": "6287750666512"
+      }
     ],
     "sumberIg": "https://www.instagram.com/p/DZ2mQwqnfj6/"
   },
@@ -39,8 +62,16 @@
       "Melalui portal tersebut, santri, alumni, pengurus, wali santri, dan masyarakat di wilayah Jawa Timur dapat mengakses informasi koperasi, melihat katalog produk, serta mengajukan pendaftaran anggota secara daring."
     ],
     "tautanTerkait": [
-      { "label": "Buka Portal Koperasi ↗", "url": "https://koperasi.darutthalibin.web.id/", "eksternal": true },
-      { "label": "Halaman Koperasi Pondok", "url": "/koperasi/", "eksternal": false }
+      {
+        "label": "Buka Portal Koperasi ↗",
+        "url": "https://koperasi.darutthalibin.web.id/",
+        "eksternal": true
+      },
+      {
+        "label": "Halaman Koperasi Pondok",
+        "url": "/koperasi/",
+        "eksternal": false
+      }
     ]
   },
   {
@@ -74,7 +105,11 @@
       "Diharapkan pembiasaan tahsin dan tajwid ini menjadikan bacaan Al-Qur'an santri semakin tartil, tepat sesuai kaidah, dan menumbuhkan kecintaan terhadap Al-Qur'an dalam keseharian."
     ],
     "tautanTerkait": [
-      { "label": "Lihat Jadwal Kajian Rutin", "url": "/kegiatan/", "eksternal": false }
+      {
+        "label": "Lihat Jadwal Kajian Rutin",
+        "url": "/kegiatan/",
+        "eksternal": false
+      }
     ],
     "sumberIg": "https://www.instagram.com/p/Df_MglMEVAd/"
   },
@@ -94,7 +129,11 @@
       "Nilai adab ini sangat relevan bagi santri mahasiswa agar tidak hanya menjaga ucapan secara langsung, tetapi juga menjaga ketikan dan tulisan di media sosial sehingga senantiasa menghadirkan kedamaian dan keberkahan."
     ],
     "tautanTerkait": [
-      { "label": "Lihat Jadwal Kajian Rutin", "url": "/kegiatan/", "eksternal": false }
+      {
+        "label": "Lihat Jadwal Kajian Rutin",
+        "url": "/kegiatan/",
+        "eksternal": false
+      }
     ],
     "sumberIg": "https://www.instagram.com/p/DfrK7A8sCqS/"
   },
@@ -191,7 +230,11 @@
       "Capaian ini diharapkan menjadi penyemangat bagi seluruh santri Darut Thalibin untuk terus menjaga kedekatan dengan Al-Qur'an di sela kesibukan perkuliahan."
     ],
     "tautanTerkait": [
-      { "label": "Lihat Arsip Prestasi Santri", "url": "/prestasi/", "eksternal": false }
+      {
+        "label": "Lihat Arsip Prestasi Santri",
+        "url": "/prestasi/",
+        "eksternal": false
+      }
     ],
     "sumberIg": "https://www.instagram.com/p/DWHI1A1kctG/"
   },
