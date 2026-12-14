@@ -1,4 +1,4 @@
-name: Cek Prestasi Baru Instagram
+name: Cek Konten Baru Instagram (Prestasi & Berita)
 
 on:
   schedule:
@@ -12,7 +12,33 @@ permissions:
   pull-requests: write
 
 jobs:
-  cek-ig:
+  # Tarik 12 postingan terbaru @darutthalibin 1x saja agar kuota gratis Apify tetap hemat
+  fetch-ig:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Tarik postingan terbaru @darutthalibin via Apify
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          IG_LIMIT: "12"
+        run: node scripts/fetch-ig-apify.mjs --out /tmp/ig-posts.json
+
+      - name: Simpan hasil tarikan sementara untuk job berikutnya
+        uses: actions/upload-artifact@v4
+        with:
+          name: ig-posts
+          path: /tmp/ig-posts.json
+          retention-days: 1
+
+  cek-prestasi:
+    needs: fetch-ig
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repositori
@@ -25,25 +51,30 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Cek 10 postingan terbaru @darutthalibin via Apify
-        env:
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-          IG_LIMIT: "10"
-          PR_BODY_FILE: /tmp/pr-prestasi-body.md
-        run: node scripts/cek-ig-prestasi.mjs
+      - name: Unduh data postingan IG
+        uses: actions/download-artifact@v4
+        with:
+          name: ig-posts
+          path: /tmp
 
-      - name: Uji build jika ada perubahan data
+      - name: Cek postingan prestasi baru
+        env:
+          PR_BODY_FILE: /tmp/pr-prestasi-body.md
+        run: node scripts/cek-ig-prestasi.mjs --file /tmp/ig-posts.json
+
+      - name: Uji build & verifikasi jika ada perubahan prestasi.json
         id: check
         run: |
           if git diff --quiet src/_data/prestasi.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Tidak ada perubahan pada prestasi.json."
           else
-            npm run build
+            SITE_URL="https://darutthalibin.web.id" npm run build
+            node scripts/verify.mjs
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Buat atau perbarui Draft Pull Request
+      - name: Buat atau perbarui Draft Pull Request Prestasi
         if: steps.check.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,7 +91,76 @@ jobs:
           EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           if [ -n "$EXISTING_PR" ]; then
             gh pr edit "$EXISTING_PR" --body-file /tmp/pr-prestasi-body.md
-            echo "PR #$EXISTING_PR berhasil diperbarui."
+            echo "PR Prestasi #$EXISTING_PR berhasil diperbarui."
           else
-            gh pr create               --draft               --base main               --head "$BRANCH"               --title "Draf update prestasi santri dari Instagram"               --body-file /tmp/pr-prestasi-body.md
+            gh pr create \
+              --draft \
+              --base main \
+              --head "$BRANCH" \
+              --title "Draf update prestasi santri dari Instagram" \
+              --body-file /tmp/pr-prestasi-body.md
+          fi
+
+  cek-berita:
+    needs: fetch-ig
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Siapkan Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Unduh data postingan IG
+        uses: actions/download-artifact@v4
+        with:
+          name: ig-posts
+          path: /tmp
+
+      - name: Cek postingan berita/kegiatan baru
+        env:
+          PR_BODY_FILE: /tmp/pr-berita-body.md
+        run: node scripts/cek-ig-berita.mjs --file /tmp/ig-posts.json
+
+      - name: Uji build & verifikasi jika ada perubahan berita.json
+        id: check
+        run: |
+          if git diff --quiet src/_data/berita.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Tidak ada perubahan pada berita.json."
+          else
+            SITE_URL="https://darutthalibin.web.id" npm run build
+            node scripts/verify.mjs
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Buat atau perbarui Draft Pull Request Berita
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="bot/update-berita-ig"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add src/_data/berita.json
+          git commit -m "chore(berita): tambah draf berita baru dari Instagram"
+          git push -f origin "$BRANCH"
+
+          EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --body-file /tmp/pr-berita-body.md
+            echo "PR Berita #$EXISTING_PR berhasil diperbarui."
+          else
+            gh pr create \
+              --draft \
+              --base main \
+              --head "$BRANCH" \
+              --title "Draf update berita & publikasi dari Instagram" \
+              --body-file /tmp/pr-berita-body.md
           fi

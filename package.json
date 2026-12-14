@@ -5,8 +5,10 @@
   "description": "Website informatif Pondok Pesantren Darut Thalibin Telang",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify.mjs",
     "data:majmu": "node scripts/fetch-majmu-data.mjs",
     "data:ratib": "node scripts/fetch-ratib-haddad.mjs",
-    "cek:prestasi": "node scripts/cek-ig-prestasi.mjs"
+    "cek:prestasi": "node scripts/cek-ig-prestasi.mjs",
+    "cek:berita": "node scripts/cek-ig-berita.mjs"
   }
 }
