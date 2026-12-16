@@ -400,6 +400,12 @@ nav.bawah button{position:relative}
           <h2>Riwayat &amp; Revisi Hari Ini</h2>
           <span class="ket">ubah status jika salah</span>
         </div>
+        <div class="pilih-tanggal" style="margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:#666">Tanggal:</label>
+          <button class="t-kecil t-aktif" data-tgl="hariIni">Hari ini</button>
+          <button class="t-kecil" data-tgl="kemarin">Kemarin</button>
+          <input type="date" id="absRevTgl" style="padding:4px 6px;font-size:12px">
+        </div>
         <div class="cari-kotak" style="margin-bottom:10px">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
           <input id="absRevCari" type="search" placeholder="Cari nama atau kamar…" autocomplete="off">
@@ -1434,11 +1440,12 @@ nav.bawah button{position:relative}
   /* ========================================================
      RIWAYAT & REVISI ABSENSI HARI INI (admin)
      ======================================================== */
-  function muatAbsensiRev() {
+  function muatAbsensiRev(tanggal) {
     var wadah = $('absRevDaftar');
     if (!wadah) return;
-    wadah.innerHTML = muat('Memuat riwayat…');
-    panggil('PA_statusHariIni', { sessionToken: AKTIF.token, tanggal: tglHariIni() })
+    if (!tanggal) tanggal = tglHariIni();
+    wadah.innerHTML = muat('Memuat riwayat ' + tanggalIndo(tanggal) + '…');
+    panggil('PA_statusHariIni', { sessionToken: AKTIF.token, tanggal: tanggal })
       .then(function (r) {
         var semua = (r && r.success && r.sesi) || {};
         var baris = [];
@@ -1511,7 +1518,7 @@ nav.bawah button{position:relative}
   }
 
   function ubahStatusRev(idSantri, sesi, statusBaru) {
-    var tanggal = tglHariIni();
+    var tanggal = ABS.revTgl || tglHariIni();
     panggil('PA_ubahStatusSatu', {
       sessionToken: AKTIF.token,
       idSantri: idSantri,
@@ -1520,8 +1527,8 @@ nav.bawah button{position:relative}
       status: statusBaru
     }).then(function (r) {
       if (r.success) {
-        toast('Status ' + idSantri + ' diubah menjadi ' + escStatus_(statusBaru) + '.', 'ok');
-        muatAbsensiRev();
+        toast('Status ' + idSantri + ' diubah menjadi ' + escStatus_(statusBaru) + ' pada ' + tanggalIndo(tanggal) + '.', 'ok');
+        muatAbsensiRev(ABS.revTgl);
         ABS.dimuat = {};
         muatAbsensi();
       } else {
@@ -2319,37 +2326,6 @@ nav.bawah button{position:relative}
     });
   }
 
-  /* ========================================================
-     RIWAYAT ABSENSI SANTRI (H4)
-     ======================================================== */
-  function muatRiwayatAbsensiSantri() {
-    var wadah = $('izRiwayatAbsensi');
-    if (!wadah) return;
-    panggil('PA_santriRiwayatAbsensi', { sessionToken: AKTIF.token, jumlahHari: 7 }).then(function (r) {
-      if (!r.success) { wadah.innerHTML = '<div class="galat">' + esc(r.message) + '</div>'; return; }
-      var daftar = r.daftar || [];
-      if (!daftar.length) {
-        wadah.innerHTML = '<div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 hari)</h2></div>' + kosong('Belum ada riwayat absensi.') + '</div>';
-        return;
-      }
-      var html = '<div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 hari)</h2></div><table style="width:100%;border-collapse:collapse;font-size:13px">';
-      html += '<tr><th style="text-align:left;padding:6px">Tanggal</th><th style="text-align:left;padding:6px">Sesi</th><th style="text-align:left;padding:6px">Status</th><th style="text-align:left;padding:6px">Sumber</th><th style="text-align:left;padding:6px">Verifikasi</th></tr>';
-      daftar.forEach(function (d) {
-        var warna = d.status === 'HADIR' ? 'var(--hijau)' : d.status === 'ALPHA' ? 'var(--merah)' : d.status === 'SAKIT' ? 'var(--ungu)' : 'var(--kuning)';
-        var verif = d.sumber === 'pengurus' ? '<span style="font-size:10px;color:var(--hijau);font-weight:700">✔ Diverifikasi</span>' : (d.diverifikasi === 'YA' ? '<span style="font-size:10px;color:var(--hijau);font-weight:700">✔ Diverifikasi</span>' : '<span style="font-size:10px;color:#8a5b00;font-weight:700">Belum</span>');
-        html += '<tr style="border-bottom:1px solid #f0f1f3"><td style="padding:6px">' + esc(tanggalIndo(d.tanggal)) + '</td>' +
-          '<td style="padding:6px">' + esc(d.sesi) + '</td>' +
-          '<td style="padding:6px;color:' + warna + '"><b>' + esc(d.status) + '</b></td>' +
-          '<td style="padding:6px"><small>' + esc(d.sumber) + '</small></td>' +
-          '<td style="padding:6px">' + verif + '</td></tr>';
-      });
-      html += '</table></div>';
-      wadah.innerHTML = html;
-    }).catch(function (e) {
-      wadah.innerHTML = '<div class="galat">' + esc(e.message) + '</div>';
-    });
-  }
-
   function bukaIzinSantri(jenis) {
     IZ.jenis = jenis === 'KEGIATAN' ? 'KEGIATAN' : 'PULANG';
     IZ.bukti = null;
@@ -2641,48 +2617,73 @@ nav.bawah button{position:relative}
       }
       html += '</div>';
 
-      // placeholder riwayat absensi (diisi async)
-      html += '<div id="izRiwayatAbsensi"><div class="muat"><span class="putar"></span> Memuat riwayat…</div></div>';
+      // --- kartu status absensi hari ini (tempat kosong, diisi async) ---
+      html += '<div id="kartuStatusHariIni"><div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div><div class="muat"><span class="putar"></span> Memuat status…</div></div></div>';
 
-      // cek status absensi hari ini untuk diri sendiri (mirip izin)
-      panggil('PA_santriStatusHariIni', { sessionToken: AKTIF.token }).then(function (sts) {
-        var subuh = sts.sesi.Subuh;
-        var maghrib = sts.sesi['Maghrib-Isya'];
+      // --- kartu riwayat absensi 7 hari (tempat kosong, diisi async) ---
+      html += '<div id="kartuRiwayatAbsensi"><div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 Hari)</h2></div><div class="muat"><span class="putar"></span> Memuat riwayat…</div></div></div>';
 
-        var badgeSumber = function (s) {
-          if (!s) return '';
-          return s.sumber === 'santri'
-            ? '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#fef7e0;color:#8a5b00;font-weight:700;margin-left:6px">Belum diverifikasi</span>'
-            : '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#e6f4ea;color:#0b6b3d;font-weight:700;margin-left:6px">Diverifikasi</span>';
-        };
+      html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
+        ' dari ' + (pr.totalSesi || 0) + ' sesi</div>';
 
-        var statusHtml = '<div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div>' +
-          '<div class="grid-2">' +
-          '<div class="stat ' + (subuh ? 'h' : 'a') + '"><div class="lbl">Subuh</div><div class="nil num">' + (subuh ? subuh.status + badgeSumber(subuh) : 'Belum absen') + '</div></div>' +
-          '<div class="stat ' + (maghrib ? 'h' : 'a') + '"><div class="lbl">Maghrib & Isya</div><div class="nil num">' + (maghrib ? maghrib.status + badgeSumber(maghrib) : 'Belum absen') + '</div></div>' +
-          '</div><div class="catatan-kecil" style="font-size:12px;margin-top:6px">Status dengan badge "Diverifikasi" sudah ditetapkan pengurus. "Belum diverifikasi" adalah catatan Anda sendiri yang masih menunggu konfirmasi pengurus.</div></div>';
+      k.innerHTML = html;
 
-        html = statusHtml + html;
-        html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
-          ' dari ' + (pr.totalSesi || 0) + ' sesi</div>';
-        k.innerHTML = html;
+      // wiring tombol absensi mandiri
+      try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
+      try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
 
-        // wiring tombol absensi mandiri (elemen baru saja dirender)
-        try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
-        try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
+      // isi kedua kartu secara paralel
+      Promise.all([
+        panggil('PA_santriStatusHariIni', { sessionToken: AKTIF.token }).catch(function () { return null; }),
+        panggil('PA_santriRiwayatAbsensi', { sessionToken: AKTIF.token, jumlahHari: 7 }).catch(function () { return { success: false, daftar: [] }; })
+      ]).then(function (hasil) {
+        var sts = hasil[0];
+        var rw = hasil[1];
 
-        // muat riwayat absensi
-        muatRiwayatAbsensiSantri();
-      }).catch(function (e) {
-        // jika gagal cek status, tetap tampilkan portal tanpa status absensi
-        html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
-          ' dari ' + (pr.totalSesi || 0) + ' sesi</div>';
-        k.innerHTML = html;
+        // --- isi kartu status absensi hari ini ---
+        var wStatus = $('kartuStatusHariIni');
+        if (sts && sts.sesi) {
+          var subuh = sts.sesi.Subuh;
+          var maghrib = sts.sesi['Maghrib-Isya'];
 
-        try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
-        try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
+          var badgeSumber = function (s) {
+            if (!s) return '';
+            return s.sumber === 'santri'
+              ? '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#fef7e0;color:#8a5b00;font-weight:700;margin-left:6px">Belum diverifikasi</span>'
+              : '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#e6f4ea;color:#0b6b3d;font-weight:700;margin-left:6px">Diverifikasi</span>';
+          };
 
-        muatRiwayatAbsensiSantri();
+          wStatus.innerHTML = '<div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div>' +
+            '<div class="grid-2">' +
+            '<div class="stat ' + (subuh ? 'h' : 'a') + '"><div class="lbl">Subuh</div><div class="nil num">' + (subuh ? subuh.status + badgeSumber(subuh) : 'Belum absen') + '</div></div>' +
+            '<div class="stat ' + (maghrib ? 'h' : 'a') + '"><div class="lbl">Maghrib & Isya</div><div class="nil num">' + (maghrib ? maghrib.status + badgeSumber(maghrib) : 'Belum absen') + '</div></div>' +
+            '</div><div class="catatan-kecil" style="font-size:12px;margin-top:6px">Status dengan badge "Diverifikasi" sudah ditetapkan pengurus. "Belum diverifikasi" adalah catatan Anda sendiri yang masih menunggu konfirmasi pengurus.</div></div>';
+        } else {
+          wStatus.innerHTML = '<div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div>' +
+            '<div class="galat">Gagal memuat status absensi.</div></div>';
+        }
+
+        // --- isi kartu riwayat absensi 7 hari ---
+        var wRiwayat = $('kartuRiwayatAbsensi');
+        if (rw && rw.success && rw.daftar && rw.daftar.length) {
+          var daftar = rw.daftar;
+          var rh = '<div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 Hari)</h2></div><table style="width:100%;border-collapse:collapse;font-size:13px">';
+          rh += '<tr><th style="text-align:left;padding:6px">Tanggal</th><th style="text-align:left;padding:6px">Sesi</th><th style="text-align:left;padding:6px">Status</th><th style="text-align:left;padding:6px">Sumber</th><th style="text-align:left;padding:6px">Verifikasi</th></tr>';
+          daftar.forEach(function (d) {
+            var warna = d.status === 'HADIR' ? 'var(--hijau)' : d.status === 'ALPHA' ? 'var(--merah)' : d.status === 'SAKIT' ? 'var(--ungu)' : 'var(--kuning)';
+            var verif = d.sumber === 'pengurus' ? '<span style="font-size:10px;color:var(--hijau);font-weight:700">✔ Diverifikasi</span>' : (d.diverifikasi === 'YA' ? '<span style="font-size:10px;color:var(--hijau);font-weight:700">✔ Diverifikasi</span>' : '<span style="font-size:10px;color:#8a5b00;font-weight:700">Belum</span>');
+            rh += '<tr style="border-bottom:1px solid #f0f1f3"><td style="padding:6px">' + esc(tanggalIndo(d.tanggal)) + '</td>' +
+              '<td style="padding:6px">' + esc(d.sesi) + '</td>' +
+              '<td style="padding:6px;color:' + warna + '"><b>' + esc(d.status) + '</b></td>' +
+              '<td style="padding:6px"><small>' + esc(d.sumber) + '</small></td>' +
+              '<td style="padding:6px">' + verif + '</td></tr>';
+          });
+          rh += '</table></div>';
+          wRiwayat.innerHTML = rh;
+        } else {
+          wRiwayat.innerHTML = '<div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 Hari)</h2></div>' +
+            kosong('Belum ada riwayat absensi.') + '</div>';
+        }
       });
     }).catch(function (e) {
       k.innerHTML = '<div class="galat">' + esc(e.message) + '</div>';
@@ -2770,5 +2771,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6ac21626fc2ce63',t:'MTc5NzQwNzc3NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6ac21626fc2ce63',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6ac51640921ce63',t:'MTc5NzQwOTc0MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6ac51640921ce63',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
