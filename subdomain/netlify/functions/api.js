@@ -150,8 +150,8 @@ exports.handler = async function (event) {
     }
 
     if (aksi === 'tes') {
-      const r = await panggilGas(tujuan, 'GET', null, tujuan.key);
-      return balas(r.status, r.isi);
+      const r = await panggilGas(tujuan, 'POST', JSON.stringify({action:'ABR_tesSambungan', args:[]}), tujuan.key);
+      return balas(r.status, r.isi && r.isi.ok ? r.isi.hasil : r.isi);
     }
 
     const token = String(q.t || '');
@@ -163,28 +163,13 @@ exports.handler = async function (event) {
       return balas(400, { ok: false, error: 'bulan_tidak_valid', pesan: 'Format bulan: 2026-11' });
     }
 
-    const urlDashboard = tujuan.url +
-      (tujuan.url.indexOf('?') === -1 ? '?' : '&') +
-      'action=dashboard&key=' + encodeURIComponent(tujuan.key) +
-      '&t=' + encodeURIComponent(token) + (bulan ? '&bulan=' + encodeURIComponent(bulan) : '');
-
-    // Dasbor punya pintu sendiri di Apps Script (PGT_api), bukan doPost.
-    const kendali = new AbortController();
-    const batas = setTimeout(function () { kendali.abort(); }, 20000);
-    try {
-      const resp = await fetch(urlDashboard, { redirect: 'follow', signal: kendali.signal });
-      clearTimeout(batas);
-      const teks = await resp.text();
-      if (teks.trim().slice(0, 1) === '<') {
-        return balas(502, { ok: false, error: 'balasan_bukan_json', pesan: 'Apps Script mengembalikan halaman, bukan data.' });
-      }
-      let data;
-      try { data = JSON.parse(teks); } catch (e) { return balas(502, { ok: false, error: 'json_rusak' }); }
-      return balas(200, data, { 'Cache-Control': 'public, max-age=30, s-maxage=60' });
-    } catch (err) {
-      clearTimeout(batas);
-      return balas(502, { ok: false, error: 'gas_gagal', pesan: String((err && err.message) || err) });
-    }
+    // doGet lama melayani HTML. Dasbor pengasuh memakai doPost agar
+    // code.gs tidak perlu diubah; token tetap diperiksa oleh PGT_api.
+    const r = await panggilGas(tujuan, 'POST', JSON.stringify({
+      action: 'ABR_dasborPengasuh', args: [token, bulan]
+    }), tujuan.key);
+    return balas(r.status, r.isi && r.isi.ok ? r.isi.hasil : r.isi,
+      { 'Cache-Control': 'no-store' });
   }
 
   /* ------------------------------- POST ------------------------------- */
