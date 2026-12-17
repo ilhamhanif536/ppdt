@@ -1498,55 +1498,70 @@ nav.bawah button{position:relative}
     panggil('PA_statusHariIni', { sessionToken: AKTIF.token, tanggal: tanggal })
       .then(function (r) {
         var semua = (r && r.success && r.sesi) || {};
-        var baris = [];
+        // gabungkan nama & kamar dari ABS.santri
+        var byId = {};
+        ABS.santri.forEach(function (s) { byId[String(s.id)] = s; });
+
+        // buat label tanggal pendek, misal 16 Des
+        var tglSingkat = tanggalIndo(tanggal);
+
+        var html = '';
+        var adaData = false;
+
         ['Subuh', 'Maghrib-Isya'].forEach(function (sesi) {
           var data = semua[sesi] || {};
+          var baris = [];
           Object.keys(data).forEach(function (id) {
             baris.push({
               id: id,
-              nama: '', // diisi dari ABS.santri
+              nama: '',
               kamar: '',
               sesi: sesi,
               status: String(data[id] || '').trim()
             });
           });
-        });
-        // gabungkan nama & kamar dari ABS.santri
-        var byId = {};
-        ABS.santri.forEach(function (s) { byId[String(s.id)] = s; });
-        baris.forEach(function (b) {
-          var s = byId[b.id];
-          if (s) { b.nama = s.nama; b.kamar = s.kamar; }
-        });
-        // urutkan: Subuh dulu, lalu Maghrib-Isya; dalam sesi urut nama
-        baris.sort(function (a, b) {
-          if (a.sesi !== b.sesi) return a.sesi === 'Subuh' ? -1 : 1;
-          return (b.nama || '').localeCompare(a.nama || '');
+          baris.forEach(function (b) {
+            var s = byId[b.id];
+            if (s) { b.nama = s.nama; b.kamar = s.kamar; }
+          });
+          baris.sort(function (a, b) {
+            return (a.nama || '').localeCompare(b.nama || '');
+          });
+
+          if (!baris.length) return;
+          adaData = true;
+
+          var sesiLabel = sesi === 'Maghrib-Isya' ? 'Maghrib-Isya' : sesi;
+          var sesiWarna = sesi === 'Subuh' ? 'var(--biru)' : 'var(--ungu)';
+
+          // section header per sesi: "Subuh · 16 Des" / "Maghrib-Isya · 15 Des"
+          html += '<div style="margin-top:12px;border-top:2px solid var(--garis);padding-top:8px">';
+          html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">';
+          html += '<span style="display:inline-block;padding:3px 10px;border-radius:10px;background:' + sesiWarna + ';color:#fff;font-size:11px;font-weight:700">' + esc(sesiLabel) + '</span>';
+          html += '<span style="font-size:12px;color:var(--t2);font-weight:700">' + esc(tglSingkat) + '</span>';
+          html += '</div>';
+          html += '<table style="width:100%;border-collapse:collapse;font-size:13px">';
+          html += '<tr><th style="text-align:left;padding:6px">Santri</th><th style="text-align:left;padding:6px">Status</th><th style="text-align:left;padding:6px">Aksi</th></tr>';
+          baris.forEach(function (b) {
+            var warna = b.status === 'HADIR' ? 'var(--hijau)' : b.status === 'ALPHA' ? 'var(--merah)' : b.status === 'SAKIT' ? 'var(--ungu)' : 'var(--kuning)';
+            html += '<tr style="border-bottom:1px solid #f0f1f3"><td style="padding:6px"><b>' + esc(b.nama || '-') + '</b><br><small>' + esc(b.kamar || '-') + ' · ' + esc(b.id) + '</small></td>' +
+              '<td style="padding:6px;color:' + warna + '"><b>' + esc(b.status) + '</b></td>' +
+              '<td style="padding:6px">' +
+              '<button class="t-kecil" data-rev="HADIR" data-id="' + esc(b.id) + '" data-sesi="' + esc(sesi) + '">Hadir</button> ' +
+              '<button class="t-kecil" data-rev="ALPHA" data-id="' + esc(b.id) + '" data-sesi="' + esc(sesi) + '">Alpha</button> ' +
+              '<button class="t-kecil" data-rev="IZIN_PULANG" data-id="' + esc(b.id) + '" data-sesi="' + esc(sesi) + '">Izin Pulang</button> ' +
+              '<button class="t-kecil" data-rev="IZIN_KEGIATAN" data-id="' + esc(b.id) + '" data-sesi="' + esc(sesi) + '">Izin Kegiatan</button> ' +
+              '<button class="t-kecil t-merah" data-rev="SAKIT" data-id="' + esc(b.id) + '" data-sesi="' + esc(sesi) + '">Sakit</button>' +
+              '</td></tr>';
+          });
+          html += '</table></div>';
         });
 
-        if (!baris.length) {
-          wadah.innerHTML = kosong('Belum ada catatan absensi hari ini.');
+        if (!adaData) {
+          wadah.innerHTML = kosong('Belum ada catatan absensi ' + esc(tglSingkat) + '.');
           return;
         }
 
-        var html = '<table style="width:100%;border-collapse:collapse;font-size:13px">';
-        html += '<tr><th style="text-align:left;padding:6px">Santri</th><th style="text-align:left;padding:6px">Sesi</th><th style="text-align:left;padding:6px">Status</th><th style="text-align:left;padding:6px">Aksi</th></tr>';
-        baris.forEach(function (b) {
-          var warna = b.status === 'HADIR' ? 'var(--hijau)' : b.status === 'ALPHA' ? 'var(--merah)' : b.status === 'SAKIT' ? 'var(--ungu)' : 'var(--kuning)';
-          var sesiLabel = b.sesi === 'Maghrib-Isya' ? 'Maghrib & Isya' : b.sesi;
-          var sesiWarna = b.sesi === 'Subuh' ? 'var(--biru)' : 'var(--ungu)';
-          html += '<tr style="border-bottom:1px solid #f0f1f3"><td style="padding:6px"><b>' + esc(b.nama || '-') + '</b><br><small>' + esc(b.kamar || '-') + ' · ' + esc(b.id) + '</small></td>' +
-            '<td style="padding:6px"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:' + sesiWarna + ';color:#fff;font-size:11px;font-weight:700">' + esc(sesiLabel) + '</span></td>' +
-            '<td style="padding:6px;color:' + warna + '"><b>' + esc(b.status) + '</b></td>' +
-            '<td style="padding:6px">' +
-            '<button class="t-kecil" data-rev="HADIR" data-id="' + esc(b.id) + '" data-sesi="' + esc(b.sesi) + '">Hadir</button> ' +
-            '<button class="t-kecil" data-rev="ALPHA" data-id="' + esc(b.id) + '" data-sesi="' + esc(b.sesi) + '">Alpha</button> ' +
-            '<button class="t-kecil" data-rev="IZIN_PULANG" data-id="' + esc(b.id) + '" data-sesi="' + esc(b.sesi) + '">Izin Pulang</button> ' +
-            '<button class="t-kecil" data-rev="IZIN_KEGIATAN" data-id="' + esc(b.id) + '" data-sesi="' + esc(b.sesi) + '">Izin Kegiatan</button> ' +
-            '<button class="t-kecil t-merah" data-rev="SAKIT" data-id="' + esc(b.id) + '" data-sesi="' + esc(b.sesi) + '">Sakit</button>' +
-            '</td></tr>';
-        });
-        html += '</table>';
         wadah.innerHTML = html;
 
         Array.prototype.forEach.call(wadah.querySelectorAll('[data-rev]'), function (btn) {
@@ -2875,5 +2890,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6b3849c194a5f59',t:'MTc5NzQ4NTIzOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6b3849c194a5f59',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
