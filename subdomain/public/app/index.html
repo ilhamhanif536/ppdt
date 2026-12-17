@@ -525,7 +525,41 @@ nav.bawah button{position:relative}
       <button class="t-kecil t-putih" id="btnKeluarSantri">Keluar</button>
     </div>
   </header>
-  <main id="santriIsi"><div class="muat"><span class="putar"></span> Memuat…</div></main>
+
+  <section id="sDasbor">
+    <div id="sDasborIsi"><div class="muat"><span class="putar"></span> Memuat…</div></div>
+  </section>
+
+  <section id="sAbsensi" hidden>
+    <div id="sAbsensiIsi"></div>
+  </section>
+
+  <section id="sIzin" hidden>
+    <div id="sIzinIsi"></div>
+  </section>
+
+  <section id="sUang" hidden>
+    <div id="sUangIsi"></div>
+  </section>
+
+  <nav class="bawah" id="navBawahSantri">
+    <button data-tab="Dasbor" class="on">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5l9-7.5 9 7.5"/><path d="M5 9.8V21h14V9.8"/></svg>
+      Dasbor
+    </button>
+    <button data-tab="Absensi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Absensi
+    </button>
+    <button data-tab="Izin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      Izin
+    </button>
+    <button data-tab="Uang">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+      Uang
+    </button>
+  </nav>
 </div>
 
 <div id="toast"><div class="toast-isi" id="toastIsi"></div></div>
@@ -2818,5 +2852,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6b3638bebf35f59',t:'MTc5NzQ4Mzg4NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6b3638bebf35f59',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6b36c2c7adf5f59',t:'MTc5NzQ4NDIzOA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6b36c2c7adf5f59',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
