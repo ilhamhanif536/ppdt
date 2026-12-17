@@ -397,8 +397,8 @@ nav.bawah button{position:relative}
       <!-- RIWAYAT & REVISI -->
       <div class="kartu" style="margin-top:14px">
         <div class="kartu-judul">
-          <h2>Riwayat &amp; Revisi Hari Ini</h2>
-          <span class="ket">ubah status jika salah</span>
+          <h2 id="absRevJudul">Riwayat &amp; Revisi <span id="absRevTglLabel">Hari Ini</span></h2>
+          <span class="ket">ubah status jika salah · satu-satu per orang</span>
         </div>
         <div class="pilih-tanggal" style="margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <label style="font-size:12px;color:#666">Tanggal:</label>
@@ -704,6 +704,12 @@ nav.bawah button{position:relative}
   }
   function tglHariIni() {
     var d = new Date();
+    var bln = String(d.getMonth() + 1).padStart(2, '0');
+    var hr = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + bln + '-' + hr;
+  }
+  function tglKemarin() {
+    var d = new Date(); d.setDate(d.getDate() - 1);
     var bln = String(d.getMonth() + 1).padStart(2, '0');
     var hr = String(d.getDate()).padStart(2, '0');
     return d.getFullYear() + '-' + bln + '-' + hr;
@@ -1482,6 +1488,13 @@ nav.bawah button{position:relative}
     if (!wadah) return;
     if (!tanggal) tanggal = tglHariIni();
     wadah.innerHTML = muat('Memuat riwayat ' + tanggalIndo(tanggal) + '…');
+    // update judul kartu agar tanggal selalu jelas dilihat
+    var lbl = $('absRevTglLabel');
+    if (lbl) {
+      if (tanggal === tglHariIni()) lbl.textContent = 'Hari Ini';
+      else if (tanggal === tglKemarin()) lbl.textContent = 'Kemarin';
+      else lbl.textContent = tanggalIndo(tanggal);
+    }
     panggil('PA_statusHariIni', { sessionToken: AKTIF.token, tanggal: tanggal })
       .then(function (r) {
         var semua = (r && r.success && r.sesi) || {};
@@ -1520,8 +1533,10 @@ nav.bawah button{position:relative}
         html += '<tr><th style="text-align:left;padding:6px">Santri</th><th style="text-align:left;padding:6px">Sesi</th><th style="text-align:left;padding:6px">Status</th><th style="text-align:left;padding:6px">Aksi</th></tr>';
         baris.forEach(function (b) {
           var warna = b.status === 'HADIR' ? 'var(--hijau)' : b.status === 'ALPHA' ? 'var(--merah)' : b.status === 'SAKIT' ? 'var(--ungu)' : 'var(--kuning)';
+          var sesiLabel = b.sesi === 'Maghrib-Isya' ? 'Maghrib & Isya' : b.sesi;
+          var sesiWarna = b.sesi === 'Subuh' ? 'var(--biru)' : 'var(--ungu)';
           html += '<tr style="border-bottom:1px solid #f0f1f3"><td style="padding:6px"><b>' + esc(b.nama || '-') + '</b><br><small>' + esc(b.kamar || '-') + ' · ' + esc(b.id) + '</small></td>' +
-            '<td style="padding:6px">' + esc(b.sesi) + '</td>' +
+            '<td style="padding:6px"><span style="display:inline-block;padding:2px 8px;border-radius:10px;background:' + sesiWarna + ';color:#fff;font-size:11px;font-weight:700">' + esc(sesiLabel) + '</span></td>' +
             '<td style="padding:6px;color:' + warna + '"><b>' + esc(b.status) + '</b></td>' +
             '<td style="padding:6px">' +
             '<button class="t-kecil" data-rev="HADIR" data-id="' + esc(b.id) + '" data-sesi="' + esc(b.sesi) + '">Hadir</button> ' +
@@ -1579,6 +1594,8 @@ nav.bawah button{position:relative}
 
   function ubahStatusRev(idSantri, sesi, statusBaru) {
     var tanggal = ABS.revTgl || tglHariIni();
+    var sesiLabel = sesi === 'Maghrib-Isya' ? 'Maghrib & Isya' : sesi;
+    if (!confirm('Ubah status ' + idSantri + ' sesi ' + sesiLabel + ' pada ' + tanggalIndo(tanggal) + ' menjadi ' + escStatus_(statusBaru) + '?')) return;
     panggil('PA_ubahStatusSatu', {
       sessionToken: AKTIF.token,
       idSantri: idSantri,
@@ -1587,7 +1604,7 @@ nav.bawah button{position:relative}
       status: statusBaru
     }).then(function (r) {
       if (r.success) {
-        toast('Status ' + idSantri + ' diubah menjadi ' + escStatus_(statusBaru) + ' pada ' + tanggalIndo(tanggal) + '.', 'ok');
+        toast('Berhasil: ' + idSantri + ' → ' + escStatus_(statusBaru) + ' (' + sesiLabel + ', ' + tanggalIndo(tanggal) + ').', 'ok');
         muatAbsensiRev(ABS.revTgl);
         ABS.dimuat = {};
         muatAbsensi();
@@ -2858,5 +2875,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6b379e9ab565f59',t:'MTc5NzQ4NDgwMQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6b379e9ab565f59',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6b3849c194a5f59',t:'MTc5NzQ4NTIzOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6b3849c194a5f59',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
