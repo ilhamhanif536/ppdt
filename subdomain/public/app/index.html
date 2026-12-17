@@ -650,7 +650,7 @@ nav.bawah button{position:relative}
   var ABSEN_MANDIRI = { sesi: null, lokasi: null };
   var TAB = 'Dasbor';
   var ABS = { sesi: 'Subuh', santri: [], izin: {}, nilai: {}, cari: '',
-    dimuat: {}, terkunci: {}, sibuk: false, ubah: null };
+    dimuat: {}, terkunci: {}, sibuk: false, ubah: null, revTgl: null };
   var DATA = { list: [], cari: '' };
   var IZIN = { list: [] };
   var KEU = null;
@@ -1259,6 +1259,7 @@ nav.bawah button{position:relative}
       ABS.terkunci = sudah[sesi] || {};
       ABS.nilai = {};
       gambarAbsen();
+      muatAbsensiRev();
     }).catch(function (e) {
       $('absDaftar').innerHTML = '<div class="galat">' + esc(e.message) + '</div>';
     });
@@ -1516,6 +1517,25 @@ nav.bawah button{position:relative}
         wadah.innerHTML = '<div class="galat">' + esc(e.message) + '</div>';
       });
   }
+
+  // wiring tombol pemilih tanggal revisi
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tgl]'), function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('[data-tgl]').forEach(function (x) { x.classList.remove('t-aktif'); });
+      b.classList.add('t-aktif');
+      if (b.dataset.tgl === 'hariIni') { ABS.revTgl = tglHariIni(); }
+      else if (b.dataset.tgl === 'kemarin') {
+        var d = new Date(); d.setDate(d.getDate() - 1);
+        ABS.revTgl = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+      $('absRevTgl').value = ABS.revTgl || '';
+      muatAbsensiRev(ABS.revTgl);
+    });
+  });
+  $('absRevTgl').addEventListener('change', function () {
+    ABS.revTgl = this.value || null;
+    muatAbsensiRev(ABS.revTgl);
+  });
 
   function ubahStatusRev(idSantri, sesi, statusBaru) {
     var tanggal = ABS.revTgl || tglHariIni();
@@ -2265,8 +2285,8 @@ nav.bawah button{position:relative}
       toast('Browser tidak mendukung geolocation.', 'no');
       return;
     }
-    var el = $('btnAmbilLokasi');
-    var info = $('absenLokasiInfo');
+    var el = $('btnAmbilLokasiSantri');
+    var info = $('absenLokasiInfoSantri');
     el.disabled = true;
     el.textContent = 'Mengambil…';
     navigator.geolocation.getCurrentPosition(function (pos) {
@@ -2292,13 +2312,13 @@ nav.bawah button{position:relative}
     if (!ABSEN_MANDIRI.sesi) {
       return toast('Pilih dulu sesi (Subuh atau Maghrib &amp; Isya).', 'no');
     }
-    var btn = $('btnKirimAbsenMandiri');
-    var hasil = $('absenHasil');
+    var btn = $('btnKirimAbsenMandiriSantri');
+    var hasil = $('absenHasilSantri');
     btn.disabled = true;
     btn.textContent = 'Mengirim…';
     hasil.textContent = '';
 
-    var st = String($('absenStatus').value || 'ALPHA').trim().toUpperCase();
+    var st = String($('absenStatusSantri').value || 'ALPHA').trim().toUpperCase();
 
     panggil('PA_santriAbsensiMandiri', {
       sessionToken: AKTIF.token,
@@ -2312,9 +2332,9 @@ nav.bawah button{position:relative}
       if (r.success) {
         hasil.innerHTML = '<span style="color:var(--hijau); font-weight:700">✔ ' + esc(r.message || 'Absensi tersimpan') + '</span>';
         ABSEN_MANDIRI.lokasi = null;
-        $('absenLokasiInfo').textContent = '';
-        $('btnAmbilLokasi').disabled = false;
-        $('btnAmbilLokasi').textContent = 'Ambil lokasi saat ini';
+        $('absenLokasiInfoSantri').textContent = '';
+        $('btnAmbilLokasiSantri').disabled = false;
+        $('btnAmbilLokasiSantri').textContent = 'Ambil lokasi saat ini';
         muatPortalSantri();
       } else {
         hasil.innerHTML = '<span style="color:var(--merah); font-weight:700">✖ ' + esc(r.message || 'Gagal') + '</span>';
@@ -2523,29 +2543,30 @@ nav.bawah button{position:relative}
     $('svSub').textContent = 'Portal santri';
     $('svInisial').textContent = inisial(AKTIF.nama);
     muatPortalSantri();
+    bukaTabSantri('Dasbor');
   }
 
   function muatPortalSantri() {
-    var k = $('santriIsi');
-    k.innerHTML = muat('Memuat data Anda…');
     panggil('getPortalSantriData', AKTIF.token).then(function (r) {
       var p = r.profile || {}, pr = r.presensi || {}, by = r.pembayaran || {};
       var jadwal = r.jadwalShalat;
       var st = by.status || 'DATA_BELUM_TERSEDIA';
-      var html = kartuPengingat(p, pr, jadwal, r.izin);
 
-      html += '<div class="kartu"><div style="display:flex;gap:13px;align-items:center;margin-bottom:14px">' +
+      // ---------- DASBOR ----------
+      var dasborHtml = kartuPengingat(p, pr, jadwal, r.izin) +
+        '<div class="kartu"><div style="display:flex;gap:13px;align-items:center;margin-bottom:14px">' +
         '<div class="avatar" style="width:48px;height:48px;font-size:17px">' + esc(inisial(p.nama)) + '</div>' +
         '<div><div style="font-weight:800;font-size:16px">' + esc(p.nama || '-') + '</div>' +
         '<div class="muted" style="font-size:12.5px">' + esc(p.idSantri || '-') + ' · ' + esc(p.kamar || '-') + '</div></div></div>' +
         '<div class="grid-2"><div class="stat b"><div class="lbl">Subuh</div><div class="nil num">' +
         (pr.subuhPct || 0) + '%</div></div><div class="stat u"><div class="lbl">Maghrib</div>' +
-        '<div class="nil num">' + (pr.maghribPct || 0) + '%</div></div></div></div>';
+        '<div class="nil num">' + (pr.maghribPct || 0) + '%</div></div></div></div>' +
+        kartuJadwal(jadwal, null);
+      $('sDasborIsi').innerHTML = dasborHtml;
 
-      html += kartuJadwal(jadwal, null);
-
-      // --- absensi mandiri ---
-      html += '<div class="kartu"><div class="kartu-judul"><h2>Absensi Saya</h2></div>' +
+      // ---------- ABSENSI ----------
+      var absenHtml =
+        '<div class="kartu"><div class="kartu-judul"><h2>Absensi Saya</h2></div>' +
         '<p class="catatan-kecil" style="margin:-4px 0 12px">Tandai kehadiran untuk sesi ini. Status awal Alpha, ubah ke Hadir kalau sudah hadir.</p>' +
         '<div class="dua">' +
         '<button class="tombol t-putih absen-sesi" data-absen-sesi="Subuh" style="flex:1">Subuh</button>' +
@@ -2553,7 +2574,7 @@ nav.bawah button{position:relative}
         '</div>' +
         '<div class="medan" style="margin-top:10px">' +
         '<label class="label">Status</label>' +
-        '<select id="absenStatus" class="kolom">' +
+        '<select id="absenStatusSantri" class="kolom">' +
         '<option value="ALPHA">Alpha</option>' +
         '<option value="HADIR">Hadir</option>' +
         '<option value="SAKIT">Sakit</option>' +
@@ -2562,15 +2583,19 @@ nav.bawah button{position:relative}
         '</select>' +
         '</div>' +
         '<div class="medan" style="margin-top:10px">' +
-        '<button class="tombol t-kecil" id="btnAmbilLokasi" type="button">Ambil lokasi saat ini</button>' +
-        '<span id="absenLokasiInfo" class="muted" style="margin-left:8px; font-size:12px"></span>' +
+        '<button class="tombol t-kecil" id="btnAmbilLokasiSantri" type="button">Ambil lokasi saat ini</button>' +
+        '<span id="absenLokasiInfoSantri" class="muted" style="margin-left:8px; font-size:12px"></span>' +
         '</div>' +
-        '<button class="tombol t-utama" id="btnKirimAbsenMandiri" type="button" style="margin-top:12px">Kirim absensi</button>' +
-        '<div id="absenHasil" class="catatan-kecil tengah" style="margin-top:10px"></div>' +
-        '</div>';
+        '<button class="tombol t-utama" id="btnKirimAbsenMandiriSantri" type="button" style="margin-top:12px">Kirim absensi</button>' +
+        '<div id="absenHasilSantri" class="catatan-kecil tengah" style="margin-top:10px"></div>' +
+        '</div>' +
+        '<div id="santriStatusHariIni"><div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div><div class="muat"><span class="putar"></span> Memuat status…</div></div></div>' +
+        '<div id="santriRiwayatAbsensi"><div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 Hari)</h2></div><div class="muat"><span class="putar"></span> Memuat riwayat…</div></div></div>';
+      $('sAbsensiIsi').innerHTML = absenHtml;
 
-      // --- ajukan izin ---
-      html += '<div class="kartu"><div class="kartu-judul"><h2>Ajukan izin</h2></div>' +
+      // ---------- IZIN ----------
+      var izinHtml =
+        '<div class="kartu"><div class="kartu-judul"><h2>Ajukan izin</h2></div>' +
         '<p class="catatan-kecil" style="margin:-4px 0 12px">Pulang ke rumah atau mengikuti kegiatan di luar pondok. ' +
         'Pengajuan diperiksa pengurus dulu, lalu otomatis tercatat sebagai izin resmi.</p>' +
         '<div class="dua">' +
@@ -2584,21 +2609,11 @@ nav.bawah button{position:relative}
         '<span style="font-size:10.5px;font-weight:600;color:var(--t2)">perlu bukti kegiatan</span></button>' +
         '</div></div>';
 
-      // --- keuangan ---
-      html += '<div class="kartu"><div class="kartu-judul"><h2>Keuangan</h2>' +
-        '<span class="pil" style="background:' + (st === 'LUNAS' ? 'var(--hijau-muda)' : st === 'KURANG' ? 'var(--merah-muda)' : '#f1f3f4') +
-        ';color:' + warnaStatus(st) + '">' + esc(st.replace(/_/g, ' ')) + '</span></div>' +
-        '<div class="baris-data"><div class="isi"><div class="n">Posisi</div></div>' +
-        '<div class="kanan" style="color:' + warnaStatus(st) + '">' + rp(by.posisiSekarang || 0) + '</div></div>' +
-        '<div class="baris-data"><div class="isi"><div class="n">Total setoran</div></div>' +
-        '<div class="kanan">' + rp(by.totalBayar || 0) + '</div></div></div>';
-
-      // --- riwayat izin + status pengajuan ---
       var daftarIzin = r.izin || [];
-      html += '<div class="kartu"><div class="kartu-judul"><h2>Izin &amp; pengajuan</h2>' +
+      izinHtml += '<div class="kartu"><div class="kartu-judul"><h2>Izin &amp; pengajuan</h2>' +
         (daftarIzin.length ? '<span class="ket">' + daftarIzin.length + ' catatan</span>' : '') + '</div>';
       if (!daftarIzin.length) {
-        html += kosong('Belum ada izin. Kalau perlu pulang atau ikut kegiatan, ajukan lewat tombol di atas.');
+        izinHtml += kosong('Belum ada izin. Kalau perlu pulang atau ikut kegiatan, ajukan lewat tombol di atas.');
       } else {
         daftarIzin.slice(0, 12).forEach(function (z) {
           var kat = String(z.kategori || z.kategoriIzin || '').replace('IZIN_', '');
@@ -2607,7 +2622,7 @@ nav.bawah button{position:relative}
           if (z.laporPengasuh) ket.push(z.laporPengasuh === 'YA' ? 'sudah izin Abah' : 'belum izin Abah');
           if (z.petugas && z.petugas !== '-') ket.push('oleh ' + z.petugas);
           if (z.catatan) ket.push(z.catatan);
-          html += '<div class="baris-data"><div class="isi">' +
+          izinHtml += '<div class="baris-data"><div class="isi">' +
             '<div class="n">' + esc(kat) + ' ' + lencanaIzin(status) + '</div>' +
             '<div class="m">' + esc(tanggalIndo(z.tglMulai)) + ' – ' + esc(tanggalIndo(z.tglSelesai)) +
             (ket.length ? ' · ' + esc(ket.join(' · ')) : '') + '</div>' +
@@ -2615,24 +2630,32 @@ nav.bawah button{position:relative}
             '</div></div>';
         });
       }
-      html += '</div>';
+      izinHtml += '</div>';
+      $('sIzinIsi').innerHTML = izinHtml;
 
-      // --- kartu status absensi hari ini (tempat kosong, diisi async) ---
-      html += '<div id="kartuStatusHariIni"><div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div><div class="muat"><span class="putar"></span> Memuat status…</div></div></div>';
+      // ---------- UANG / KEUANGAN ----------
+      var uangHtml =
+        '<div class="kartu"><div class="kartu-judul"><h2>Keuangan</h2>' +
+        '<span class="pil" style="background:' + (st === 'LUNAS' ? 'var(--hijau-muda)' : st === 'KURANG' ? 'var(--merah-muda)' : '#f1f3f4') +
+        ';color:' + warnaStatus(st) + '">' + esc(st.replace(/_/g, ' ')) + '</span></div>' +
+        '<div class="baris-data"><div class="isi"><div class="n">Posisi</div></div>' +
+        '<div class="kanan" style="color:' + warnaStatus(st) + '">' + rp(by.posisiSekarang || 0) + '</div></div>' +
+        '<div class="baris-data"><div class="isi"><div class="n">Total setoran</div></div>' +
+        '<div class="kanan">' + rp(by.totalBayar || 0) + '</div></div></div>';
+      $('sUangIsi').innerHTML = uangHtml;
 
-      // --- kartu riwayat absensi 7 hari (tempat kosong, diisi async) ---
-      html += '<div id="kartuRiwayatAbsensi"><div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 Hari)</h2></div><div class="muat"><span class="putar"></span> Memuat riwayat…</div></div></div>';
+      // ---------- wiring tombol ----------
+      try { $('btnAmbilLokasiSantri').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
+      try { $('btnKirimAbsenMandiriSantri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
 
-      html += '<div class="catatan-kecil tengah">Total alpha: ' + (pr.totalAlpha || 0) +
-        ' dari ' + (pr.totalSesi || 0) + ' sesi</div>';
+      // tombol izin (event delegation via sheet dipindah ke sini karena elemen sudah ada)
+      Array.prototype.forEach.call($('sIzinIsi').querySelectorAll('[data-izin]'), function (b) {
+        b.addEventListener('click', function () {
+          bukaIzinSantri(b.dataset.izin);
+        });
+      });
 
-      k.innerHTML = html;
-
-      // wiring tombol absensi mandiri
-      try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
-      try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
-
-      // isi kedua kartu secara paralel
+      // ---------- async: status + riwayat absensi ----------
       Promise.all([
         panggil('PA_santriStatusHariIni', { sessionToken: AKTIF.token }).catch(function () { return null; }),
         panggil('PA_santriRiwayatAbsensi', { sessionToken: AKTIF.token, jumlahHari: 7 }).catch(function () { return { success: false, daftar: [] }; })
@@ -2640,19 +2663,17 @@ nav.bawah button{position:relative}
         var sts = hasil[0];
         var rw = hasil[1];
 
-        // --- isi kartu status absensi hari ini ---
-        var wStatus = $('kartuStatusHariIni');
+        // status absensi hari ini
+        var wStatus = $('santriStatusHariIni');
         if (sts && sts.sesi) {
           var subuh = sts.sesi.Subuh;
           var maghrib = sts.sesi['Maghrib-Isya'];
-
           var badgeSumber = function (s) {
             if (!s) return '';
             return s.sumber === 'santri'
               ? '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#fef7e0;color:#8a5b00;font-weight:700;margin-left:6px">Belum diverifikasi</span>'
               : '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:#e6f4ea;color:#0b6b3d;font-weight:700;margin-left:6px">Diverifikasi</span>';
           };
-
           wStatus.innerHTML = '<div class="kartu"><div class="kartu-judul"><h2>Status Absensi Hari Ini</h2></div>' +
             '<div class="grid-2">' +
             '<div class="stat ' + (subuh ? 'h' : 'a') + '"><div class="lbl">Subuh</div><div class="nil num">' + (subuh ? subuh.status + badgeSumber(subuh) : 'Belum absen') + '</div></div>' +
@@ -2663,8 +2684,8 @@ nav.bawah button{position:relative}
             '<div class="galat">Gagal memuat status absensi.</div></div>';
         }
 
-        // --- isi kartu riwayat absensi 7 hari ---
-        var wRiwayat = $('kartuRiwayatAbsensi');
+        // riwayat absensi 7 hari
+        var wRiwayat = $('santriRiwayatAbsensi');
         if (rw && rw.success && rw.daftar && rw.daftar.length) {
           var daftar = rw.daftar;
           var rh = '<div class="kartu"><div class="kartu-judul"><h2>Riwayat Absensi (7 Hari)</h2></div><table style="width:100%;border-collapse:collapse;font-size:13px">';
@@ -2686,9 +2707,38 @@ nav.bawah button{position:relative}
         }
       });
     }).catch(function (e) {
-      k.innerHTML = '<div class="galat">' + esc(e.message) + '</div>';
+      $('sDasborIsi').innerHTML = '<div class="galat">' + esc(e.message) + '</div>';
     });
   }
+
+  /* ========================================================
+     BOTTOM NAV SANTRI
+     ======================================================== */
+  var PEMUAT_SANTRI = {
+    Dasbor: function () {},
+    Absensi: function () {},
+    Izin: function () {},
+    Uang: function () {}
+  };
+
+  function bukaTabSantri(nama) {
+    if (!AKTIF) return;
+    if (!PEMUAT_SANTRI[nama]) nama = 'Dasbor';
+    TAB = nama;
+    ['Dasbor', 'Absensi', 'Izin', 'Uang'].forEach(function (t) {
+      $('s' + t).hidden = (t !== nama);
+    });
+    Array.prototype.forEach.call($('navBawahSantri').children, function (b) {
+      b.classList.toggle('on', b.dataset.tab === nama);
+    });
+    window.scrollTo(0, 0);
+    PEMUAT_SANTRI[nama]();
+  }
+
+  $('navBawahSantri').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-tab]') : null;
+    if (b) bukaTabSantri(b.dataset.tab);
+  });
 
   /* ========================================================
      WIRING
@@ -2709,9 +2759,6 @@ nav.bawah button{position:relative}
   })();
 
   $('versi').textContent = VERSI + ' · ' + new Date().getFullYear();
-  // wiring absensi mandiri santri
-  try { $('btnAmbilLokasi').addEventListener('click', ambilLokasiAbsen); } catch (e) {}
-  try { $('btnKirimAbsenMandiri').addEventListener('click', kirimAbsenMandiri); } catch (e) {}
 
   $('btnMasuk').addEventListener('click', masuk);
 
@@ -2771,5 +2818,5 @@ nav.bawah button{position:relative}
   if (typeof console !== 'undefined') console.log('[PPDT] versi ' + VERSI + ' · server ' + (adaServer() ? 'ada' : 'TIDAK ADA'));
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6ac51640921ce63',t:'MTc5NzQwOTc0MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6ac51640921ce63',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6b3638bebf35f59',t:'MTc5NzQ4Mzg4NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6b3638bebf35f59',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
